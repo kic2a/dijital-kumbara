@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'services/bulten_servisi.dart';
@@ -8,6 +9,7 @@ class BultenYazisi {
   final String tarih;
   final String baslik;
   final String ozet;
+  final String tamMetin;
   final IconData kategoriIkonu;
   final String kaynak;
   final String? link;
@@ -18,10 +20,11 @@ class BultenYazisi {
     required this.tarih,
     required this.baslik,
     required this.ozet,
+    String? tamMetin,
     required this.kategoriIkonu,
     this.kaynak = 'Sade Bülten',
     this.link,
-  });
+  }) : tamMetin = tamMetin ?? ozet;
 }
 
 class SadeBultenEkrani extends StatefulWidget {
@@ -99,6 +102,7 @@ class _SadeBultenEkraniState extends State<SadeBultenEkrani> {
                 tarih: h.tarih,
                 baslik: h.baslik,
                 ozet: h.ozet,
+                tamMetin: h.tamMetin,
                 kategoriIkonu: h.kategoriIkonu,
                 kaynak: h.kaynak,
                 link: h.link,
@@ -142,11 +146,247 @@ class _SadeBultenEkraniState extends State<SadeBultenEkrani> {
   }
 
   void _paylas(BultenYazisi yazi) {
+    final paylasimMetni = yazi.link != null
+        ? '${yazi.baslik}\n${yazi.link}'
+        : '${yazi.baslik}\n${yazi.ozet}';
+    Clipboard.setData(ClipboardData(text: paylasimMetni));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('"${yazi.baslik}" özet metni paylaşıma hazırlandı.'),
+        content: Text('"${yazi.baslik}" panoya kopyalandı.'),
         duration: const Duration(seconds: 1),
       ),
+    );
+  }
+
+  void _haberDetayAc(BultenYazisi yazi) {
+    const Color accentPink = Color(0xFFD81B60);
+    const Color softPinkBg = Color(0xFFFCE4EC);
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (sheetContext, sheetSetState) {
+            final kaydedildi = kaydedilenIdler.contains(yazi.id);
+            return DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.72,
+              minChildSize: 0.45,
+              maxChildSize: 0.92,
+              builder: (_, scrollController) {
+                return SingleChildScrollView(
+                  controller: scrollController,
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 48,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade300,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: softPinkBg,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  yazi.kategoriIkonu,
+                                  size: 14,
+                                  color: accentPink,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  yazi.kategori,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: accentPink,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            yazi.tarih,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF9CA3AF),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        yazi.baslik,
+                        style: const TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                          height: 1.3,
+                          color: Color(0xFF1F1F24),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Kaynak: ${yazi.kaynak}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF6B7280),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      const Divider(height: 1, color: Color(0xFFE5E7EB)),
+                      const SizedBox(height: 16),
+                      Text(
+                        yazi.tamMetin,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          height: 1.6,
+                          color: Color(0xFF374151),
+                        ),
+                      ),
+                      if (yazi.link != null && yazi.link!.isNotEmpty) ...[
+                        const SizedBox(height: 18),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF7F6F9),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: Colors.grey.shade200),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.link,
+                                size: 18,
+                                color: Color(0xFF6B7280),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  yazi.link!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF4B5563),
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () {
+                                  Clipboard.setData(
+                                    ClipboardData(text: yazi.link!),
+                                  );
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Haber bağlantısı panoya kopyalandı.',
+                                      ),
+                                      duration: Duration(seconds: 1),
+                                    ),
+                                  );
+                                },
+                                child: const Text(
+                                  'Kopyala',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: accentPink,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                _kaydetToggle(yazi);
+                                sheetSetState(() {});
+                              },
+                              icon: Icon(
+                                kaydedildi
+                                    ? Icons.bookmark
+                                    : Icons.bookmark_border,
+                                size: 18,
+                                color: accentPink,
+                              ),
+                              label: Text(
+                                kaydedildi ? 'Kaydedildi' : 'Kaydet',
+                                style: const TextStyle(color: accentPink),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                side: const BorderSide(color: accentPink),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: () => _paylas(yazi),
+                              icon: const Icon(
+                                Icons.share_outlined,
+                                size: 18,
+                                color: Colors.white,
+                              ),
+                              label: const Text(
+                                'Paylaş',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: accentPink,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
     );
   }
 
@@ -349,15 +589,20 @@ class _SadeBultenEkraniState extends State<SadeBultenEkrani> {
           else
             ...filtrelenmisYazilar.map((yazi) {
             final kaydedildi = kaydedilenIdler.contains(yazi.id);
-            return Container(
-              margin: const EdgeInsets.only(bottom: 14),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
+            return Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => _haberDetayAc(yazi),
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: Colors.grey.shade200),
-              ),
-              child: Column(
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: Colors.grey.shade200),
+                  ),
+                  child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
@@ -475,20 +720,33 @@ class _SadeBultenEkraniState extends State<SadeBultenEkrani> {
                         ),
                       ),
                       const Spacer(),
-                      Text(
-                        yazi.kaynak,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF9CA3AF),
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            yazi.kaynak,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF9CA3AF),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.chevron_right,
+                            size: 16,
+                            color: Color(0xFF9CA3AF),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ],
               ),
-            );
-          }),
+            ),
+          ),
+        );
+      }),
         ],
       ),
     );

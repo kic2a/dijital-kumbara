@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'bulten_ekrani.dart';
+import 'giris_ekrani.dart';
 import 'kumbaralar.dart';
 import 'kur_ekrani.dart';
 import 'rozetler_ekrani.dart';
+import 'services/auth_servisi.dart';
+import 'yeni_1.dart';
 import 'yeni_kumbara_modal.dart';
 
 void main() {
@@ -28,8 +31,36 @@ class ZarfBirikimApp extends StatelessWidget {
   }
 }
 
-class _TelefonCerceveliKabuk extends StatelessWidget {
+class _TelefonCerceveliKabuk extends StatefulWidget {
   const _TelefonCerceveliKabuk();
+
+  @override
+  State<_TelefonCerceveliKabuk> createState() => _TelefonCerceveliKabukState();
+}
+
+class _TelefonCerceveliKabukState extends State<_TelefonCerceveliKabuk> {
+  KullaniciModeli? _aktifKullanici;
+
+  Future<void> _cikisYap() async {
+    await authServisi.cikisYap();
+    if (!mounted) return;
+    setState(() => _aktifKullanici = null);
+  }
+
+  Widget _icerik() {
+    if (_aktifKullanici == null) {
+      return GirisEkrani(
+        servis: authServisi,
+        onBasariliGiris: (kullanici) {
+          setState(() => _aktifKullanici = kullanici);
+        },
+      );
+    }
+    return AnaUygulama(
+      kullanici: _aktifKullanici!,
+      onCikisYap: _cikisYap,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +68,7 @@ class _TelefonCerceveliKabuk extends StatelessWidget {
       builder: (context, constraints) {
         final bool genisEkran = constraints.maxWidth > 520;
         if (!genisEkran) {
-          return const AnaUygulama();
+          return _icerik();
         }
 
         final double maxYukseklik = (constraints.maxHeight - 48).clamp(580.0, 820.0);
@@ -79,7 +110,7 @@ class _TelefonCerceveliKabuk extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const Expanded(child: AnaUygulama()),
+                    Expanded(child: _icerik()),
                   ],
                 ),
               ),
@@ -92,7 +123,14 @@ class _TelefonCerceveliKabuk extends StatelessWidget {
 }
 
 class AnaUygulama extends StatefulWidget {
-  const AnaUygulama({super.key});
+  const AnaUygulama({
+    super.key,
+    required this.kullanici,
+    required this.onCikisYap,
+  });
+
+  final KullaniciModeli kullanici;
+  final VoidCallback onCikisYap;
 
   @override
   State<AnaUygulama> createState() => _AnaUygulamaState();
@@ -132,7 +170,11 @@ class _AnaUygulamaState extends State<AnaUygulama> {
   Widget _aktifEkran() {
     switch (_seciliSekme) {
       case 0:
-        return _KumbaralarEkrani(kumbaralar: _kumbaralar);
+        return _KumbaralarEkrani(
+          kumbaralar: _kumbaralar,
+          kullanici: widget.kullanici,
+          onCikisYap: widget.onCikisYap,
+        );
       case 1:
         return const KurKiyasEkrani();
       case 2:
@@ -140,7 +182,11 @@ class _AnaUygulamaState extends State<AnaUygulama> {
       case 3:
         return const RozetlerEkrani();
       default:
-        return _KumbaralarEkrani(kumbaralar: _kumbaralar);
+        return _KumbaralarEkrani(
+          kumbaralar: _kumbaralar,
+          kullanici: widget.kullanici,
+          onCikisYap: widget.onCikisYap,
+        );
     }
   }
 
@@ -296,9 +342,15 @@ class _AltMenuOgesi extends StatelessWidget {
 }
 
 class _KumbaralarEkrani extends StatelessWidget {
-  const _KumbaralarEkrani({required this.kumbaralar});
+  const _KumbaralarEkrani({
+    required this.kumbaralar,
+    required this.kullanici,
+    required this.onCikisYap,
+  });
 
   final List<KumbaraItem> kumbaralar;
+  final KullaniciModeli kullanici;
+  final VoidCallback onCikisYap;
 
   String _formatTl(double deger) {
     final str = deger.round().toString();
@@ -334,35 +386,114 @@ class _KumbaralarEkrani extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Center(
-            child: Text(
-              'Kumbaralarım',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF1F1F24),
+          Row(
+            children: [
+              const SizedBox(width: 40),
+              Expanded(
+                child: Column(
+                  children: [
+                    const Text(
+                      'Kumbaralarım',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1F1F24),
+                      ),
+                    ),
+                    Text(
+                      kullanici.adSoyad,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF6B7280),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+              IconButton(
+                tooltip: 'Çıkış Yap',
+                onPressed: onCikisYap,
+                icon: const Icon(
+                  Icons.logout_rounded,
+                  size: 20,
+                  color: Color(0xFF6B7280),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.grey.shade200),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Toplam Fiziksel Birikim',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF6B7280),
+          InkWell(
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => Scaffold(
+                    backgroundColor: const Color(0xFFF7F6F9),
+                    appBar: AppBar(
+                      backgroundColor: const Color(0xFFF7F6F9),
+                      elevation: 0,
+                      scrolledUnderElevation: 0,
+                      title: const Text(
+                        'Toplam Birikim',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1F1F24),
+                        ),
+                      ),
+                    ),
+                    body: ToplamBirikimEkrani(kumbaralar: kumbaralar),
                   ),
                 ),
+              );
+            },
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Colors.grey.shade200),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Toplam Fiziksel Birikim',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF6B7280),
+                          ),
+                        ),
+                      ),
+                      SizedBox(width: 8),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Varlık Detayı',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: accentPink,
+                            ),
+                          ),
+                          SizedBox(width: 2),
+                          Icon(
+                            Icons.chevron_right,
+                            size: 16,
+                            color: accentPink,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 const SizedBox(height: 6),
                 Text(
                   _formatTl(toplamBirikim),
@@ -382,16 +513,17 @@ class _KumbaralarEkrani extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 14),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(99),
-                  child: LinearProgressIndicator(
-                    value: genelOran,
-                    minHeight: 7,
-                    backgroundColor: softPinkBg,
-                    valueColor: const AlwaysStoppedAnimation<Color>(accentPink),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      value: genelOran,
+                      minHeight: 7,
+                      backgroundColor: softPinkBg,
+                      valueColor: const AlwaysStoppedAnimation<Color>(accentPink),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 18),
