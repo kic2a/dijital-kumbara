@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'services/bulten_servisi.dart';
 
 class BultenYazisi {
   final String id;
@@ -7,6 +9,8 @@ class BultenYazisi {
   final String baslik;
   final String ozet;
   final IconData kategoriIkonu;
+  final String kaynak;
+  final String? link;
 
   const BultenYazisi({
     required this.id,
@@ -15,6 +19,8 @@ class BultenYazisi {
     required this.baslik,
     required this.ozet,
     required this.kategoriIkonu,
+    this.kaynak = 'Sade Bülten',
+    this.link,
   });
 }
 
@@ -28,61 +34,85 @@ class SadeBultenEkrani extends StatefulWidget {
 class _SadeBultenEkraniState extends State<SadeBultenEkrani> {
   String seciliKategori = 'Tümü';
   final Set<String> kaydedilenIdler = {};
+  bool _yukleniyor = true;
+  bool _canliVeri = false;
+  List<BultenYazisi> _canliYazilar = const [];
 
   final List<String> kategoriler = const [
     'Tümü',
     'Piyasa & Faiz',
     'Altın & Değerli',
-    'Tasarruf İpucu',
+    'Ekonomi & Finans',
   ];
 
-  final List<BultenYazisi> yazilar = const [
+  final List<BultenYazisi> _varsayilanYazilar = const [
     BultenYazisi(
       id: 'b1',
       kategori: 'Piyasa & Faiz',
-      tarih: '31 May',
-      baslik: 'Merkez Bankası Faizi Sabit Bıraktı',
+      tarih: 'Güncel',
+      baslik: 'Merkez Bankası Faiz Kararı ve Tasarruf Dengesi',
       ozet:
-          'Politika faizi bu ay yüzde 50 düzeyinde korundu. Birikimlerini mevduatta veya fiziksel tutanlar için getiri dengesi stabil seyrini sürdürüyor.',
+          'Politika faizi beklentileri mevduat ve fiziksel birikim tercihlerini doğrudan etkiliyor. Dengeli sepet yaklaşımı önemini koruyor.',
       kategoriIkonu: Icons.trending_up,
     ),
     BultenYazisi(
       id: 'b2',
       kategori: 'Altın & Değerli',
-      tarih: '30 May',
-      baslik: 'Gram Altın 2.450 TL Bandında Dengelendi',
+      tarih: 'Güncel',
+      baslik: 'Küresel Ons Fiyatları ve Gram Altın Görünümü',
       ozet:
-          'Küresel ons fiyatları ve iç piyasa talebiyle birlikte gram altın serbest piyasada 2.450 TL bandına yerleşti.',
+          'Küresel ons fiyatları ve döviz hareketleriyle birlikte gram altın yatırımcıların güvenli liman odağında kalmayı sürdürüyor.',
       kategoriIkonu: Icons.toll_outlined,
     ),
     BultenYazisi(
       id: 'b3',
-      kategori: 'Piyasa & Faiz',
-      tarih: '28 May',
-      baslik: 'Döviz Paritelerinde Haftalık Görünüm',
-      ozet:
-          'Dolar ve Avro pariteleri haftayı dar bantta tamamlarken, fiziksel döviz biriktirenler için reel getiri hesaplamalarında enflasyon farkını gözetmek önem taşıyor.',
-      kategoriIkonu: Icons.trending_up,
-    ),
-    BultenYazisi(
-      id: 'b4',
-      kategori: 'Altın & Değerli',
-      tarih: '25 May',
-      baslik: 'Çeyrek mi Gram Altın mı Tercih Edilmeli?',
-      ozet:
-          'İşçilik farkı düşük olan sertifikalı gram altınlar, öğrenci ve genç tasarrufçuların bütçelerine esnek alım avantajı sağladığı için öne çıkıyor.',
-      kategoriIkonu: Icons.toll_outlined,
-    ),
-    BultenYazisi(
-      id: 'b5',
-      kategori: 'Tasarruf İpucu',
-      tarih: '23 May',
+      kategori: 'Ekonomi & Finans',
+      tarih: 'Güncel',
       baslik: '50/30/20 Kuralını Zarf Sistemine Uyarlamak',
       ozet:
-          'Gelirinizin yüzde 20\'sini doğrudan fiziksel birikim zarfına ayırarak harcamadan önce biriktirme disiplinini kolayca oturtun.',
+          'Gelirinizin yüzde 20\'sini doğrudan birikim zarfına ayırarak harcamadan önce biriktirme disiplinini kolayca oturtabilirsiniz.',
       kategoriIkonu: Icons.lightbulb_outline,
     ),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _haberleriYukle();
+  }
+
+  Future<void> _haberleriYukle({bool zorlaYenile = false}) async {
+    if (mounted) {
+      setState(() => _yukleniyor = true);
+    }
+    final gelenler = await BultenServisi.haberleriGetir(
+      zorlaYenile: zorlaYenile,
+    );
+    if (!mounted) return;
+    setState(() {
+      if (gelenler.isNotEmpty) {
+        _canliYazilar = gelenler
+            .map(
+              (h) => BultenYazisi(
+                id: h.id,
+                kategori: h.kategori,
+                tarih: h.tarih,
+                baslik: h.baslik,
+                ozet: h.ozet,
+                kategoriIkonu: h.kategoriIkonu,
+                kaynak: h.kaynak,
+                link: h.link,
+              ),
+            )
+            .toList();
+        _canliVeri = true;
+      }
+      _yukleniyor = false;
+    });
+  }
+
+  List<BultenYazisi> get yazilar =>
+      _canliYazilar.isNotEmpty ? _canliYazilar : _varsayilanYazilar;
 
   List<BultenYazisi> get filtrelenmisYazilar {
     if (seciliKategori == 'Tümü') return yazilar;
@@ -130,14 +160,66 @@ class _SadeBultenEkraniState extends State<SadeBultenEkrani> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Sade Bülten',
-            style: TextStyle(
-              fontSize: 30,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF1F1F24),
-              letterSpacing: -0.5,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Sade Bülten',
+                style: TextStyle(
+                  fontSize: 30,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF1F1F24),
+                  letterSpacing: -0.5,
+                ),
+              ),
+              InkWell(
+                onTap: _yukleniyor
+                    ? null
+                    : () => _haberleriYukle(zorlaYenile: true),
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.grey.shade200),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircleAvatar(
+                        radius: 3.5,
+                        backgroundColor: _yukleniyor
+                            ? const Color(0xFFB08327)
+                            : (_canliVeri
+                                  ? const Color(0xFF16A34A)
+                                  : accentPink),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _yukleniyor
+                            ? 'Yükleniyor'
+                            : (_canliVeri ? 'Canlı Akış' : 'Çevrimdışı'),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF374151),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.refresh,
+                        size: 14,
+                        color: Color(0xFF6B7280),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           Container(
@@ -200,7 +282,7 @@ class _SadeBultenEkraniState extends State<SadeBultenEkrani> {
                   IconData? chipIcon;
                   if (kat == 'Piyasa & Faiz') chipIcon = Icons.trending_up;
                   if (kat == 'Altın & Değerli') chipIcon = Icons.toll_outlined;
-                  if (kat == 'Tasarruf İpucu') {
+                  if (kat == 'Ekonomi & Finans') {
                     chipIcon = Icons.lightbulb_outline;
                   }
 
@@ -239,7 +321,33 @@ class _SadeBultenEkraniState extends State<SadeBultenEkrani> {
             ),
           ),
           const SizedBox(height: 16),
-          ...filtrelenmisYazilar.map((yazi) {
+          if (_yukleniyor && !_canliVeri)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 28),
+              child: Center(
+                child: CircularProgressIndicator(color: accentPink),
+              ),
+            )
+          else if (filtrelenmisYazilar.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: Colors.grey.shade200),
+              ),
+              child: const Text(
+                'Bu kategoride henüz yeni haber bulunamadı. "Tümü" sekmesinden tüm güncel gelişmeleri görebilirsiniz.',
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.4,
+                  color: Color(0xFF6B7280),
+                ),
+              ),
+            )
+          else
+            ...filtrelenmisYazilar.map((yazi) {
             final kaydedildi = kaydedilenIdler.contains(yazi.id);
             return Container(
               margin: const EdgeInsets.only(bottom: 14),
@@ -364,6 +472,15 @@ class _SadeBultenEkraniState extends State<SadeBultenEkrani> {
                               ),
                             ],
                           ),
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        yazi.kaynak,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF9CA3AF),
                         ),
                       ),
                     ],

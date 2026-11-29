@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+
+import 'services/piyasa_servisi.dart';
 
 const Color _pembe = Color(0xFFC83B63);
 const Color _koyu = Color(0xFF262626);
@@ -6,12 +10,6 @@ const Color _gri = Color(0xFF6B6B6B);
 const Color _acikGri = Color(0xFFF0F0F0);
 const Color _cerceve = Color(0xFFE8E8E8);
 const Color _yesil = Color(0xFF4A9A63);
-
-// ÖRNEK KURLAR: sabittir, güncel piyasa verisi değildir.
-const double _gramAltin = 2450;
-const double _dolar = 32.50;
-const double _ceyrek = 4032;
-const double _avro = 35.00;
 
 // 2500 -> 2.500
 String _binlik(double sayi) {
@@ -22,6 +20,13 @@ String _binlik(double sayi) {
     b.write(s[i]);
   }
   return b.toString();
+}
+
+// 5964.82 -> 5.964,82
+String _paraFormat(double sayi) {
+  final parcalar = sayi.toStringAsFixed(2).split('.');
+  final tam = _binlik(double.parse(parcalar[0]));
+  return '$tam,${parcalar[1]}';
 }
 
 // "2500", "2.500", "2.500,50" ve "12,5" yazımlarını okur.
@@ -62,11 +67,59 @@ class KurKiyasEkrani extends StatefulWidget {
 class _KurKiyasEkraniState extends State<KurKiyasEkrani> {
   final _kutu = TextEditingController(text: '2500');
   bool piyasaModu = false;
+  PiyasaVerisi _veri = PiyasaVerisi.varsayilan;
+  bool _yukleniyor = true;
+  String? _hataMesaji;
+  Timer? _otomatikYenilemeTimer;
 
   static const hizliTutarlar = [500, 1000, 2500, 5000, 10000];
 
+  double get _gramAltin => _veri.gramAltin;
+  double get _dolar => _veri.dolarOrta;
+  double get _ceyrek => _veri.ceyrekAltin;
+  double get _avro => _veri.avroOrta;
+
+  @override
+  void initState() {
+    super.initState();
+    _kurlariYukle();
+    _otomatikYenilemeTimer = Timer.periodic(
+      const Duration(minutes: 2),
+      (_) => _kurlariYukle(zorlaYenile: true),
+    );
+  }
+
+  Future<void> _kurlariYukle({bool zorlaYenile = false}) async {
+    debugPrint('[KurKiyas] Kurlar yükleniyor (zorlaYenile=$zorlaYenile)');
+    if (mounted) {
+      setState(() {
+        _yukleniyor = true;
+        _hataMesaji = null;
+      });
+    }
+    final yeniVeri = await PiyasaServisi.kurlariGetir(
+      zorlaYenile: zorlaYenile,
+    );
+    if (!mounted) return;
+    setState(() {
+      _veri = yeniVeri;
+      _yukleniyor = false;
+      _hataMesaji = yeniVeri.canliMi
+          ? null
+          : 'Canlı kurlar alınamadı, örnek kurlar gösteriliyor.';
+    });
+    debugPrint(
+      '[KurKiyas] Güncellendi: canli=${yeniVeri.canliMi}, '
+      'saat=${yeniVeri.guncellemeZamani}, '
+      'USD=${yeniVeri.dolarOrta.toStringAsFixed(2)}, '
+      'EUR=${yeniVeri.avroOrta.toStringAsFixed(2)}, '
+      'Gram=${yeniVeri.gramAltin.toStringAsFixed(2)}',
+    );
+  }
+
   @override
   void dispose() {
+    _otomatikYenilemeTimer?.cancel();
     _kutu.dispose();
     super.dispose();
   }
@@ -343,19 +396,57 @@ class _KurKiyasEkraniState extends State<KurKiyasEkrani> {
   }
 
   Widget _etiket() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: _acikGri,
+    final bool canli = _veri.canliMi;
+    final String metin = _yukleniyor
+        ? 'Yenileniyor...'
+        : (canli
+              ? 'Canlı • ${_veri.guncellemeZamani}'
+              : (_hataMesaji != null ? 'Hata • Yenile' : 'Örnek Kur'));
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: _yukleniyor
+            ? null
+            : () {
+                debugPrint('[KurKiyas] Canlı yenile butonuna tıklandı');
+                _kurlariYukle(zorlaYenile: true);
+              },
         borderRadius: BorderRadius.circular(20),
-      ),
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          CircleAvatar(radius: 3.5, backgroundColor: _pembe),
-          SizedBox(width: 6),
-          Text('Örnek Kur', style: TextStyle(fontSize: 12, color: _koyu)),
-        ],
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: _acikGri,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_yukleniyor)
+                const SizedBox(
+                  width: 11,
+                  height: 11,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 1.8,
+                    color: _pembe,
+                  ),
+                )
+              else
+                CircleAvatar(
+                  radius: 3.5,
+                  backgroundColor: canli ? _yesil : _pembe,
+                ),
+              const SizedBox(width: 6),
+              Text(metin, style: const TextStyle(fontSize: 12, color: _koyu)),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.refresh,
+                size: 13,
+                color: _yukleniyor ? const Color(0xFF9E9E9E) : _gri,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -418,10 +509,10 @@ class _KurKiyasEkraniState extends State<KurKiyasEkrani> {
 
   Widget _piyasaKarti() {
     final satirlar = [
-      ('Gram Altın', '₺${_binlik(_gramAltin)}'),
-      ('Çeyrek Altın', '₺${_binlik(_ceyrek)}'),
-      ('Amerikan Doları', '₺${_dolar.toStringAsFixed(2)}'),
-      ('Avro (EUR)', '₺${_avro.toStringAsFixed(2)}'),
+      ('Gram Altın', '₺${_paraFormat(_gramAltin)}', _veri.gramDegisim),
+      ('Çeyrek Altın', '₺${_paraFormat(_ceyrek)}', _veri.ceyrekDegisim),
+      ('Amerikan Doları', '₺${_paraFormat(_dolar)}', _veri.dolarDegisim),
+      ('Avro (EUR)', '₺${_paraFormat(_avro)}', _veri.avroDegisim),
     ];
 
     return Container(
@@ -452,12 +543,28 @@ class _KurKiyasEkraniState extends State<KurKiyasEkrani> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(satir.$1, style: const TextStyle(color: _gri)),
-                  Text(
-                    satir.$2,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: _koyu,
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (satir.$3 != null && satir.$3!.isNotEmpty) ...[
+                        Text(
+                          satir.$3!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: satir.$3!.contains('-') ? _pembe : _yesil,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      Text(
+                        satir.$2,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: _koyu,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
